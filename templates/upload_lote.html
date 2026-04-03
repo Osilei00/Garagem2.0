@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}Upload de Imagens - Garagem 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <h1 class="mb-4">Upload de Produtos</h1>
+    <p class="text-muted mb-4">Cada imagem carregada será um novo produto (escala 1:64). O nome do produto será extraído automaticamente do nome do arquivo.</p>
+    
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    {% if messages %}
+                    <div class="messages mb-4">
+                        {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label">Selecione as Imagens (múltiplos arquivos)</label>
+                            <input type="file" name="imagens" class="form-control" multiple accept="image/*" required>
+                            <small class="text-muted">Formatos aceitos: PNG, JPG, JPEG, GIF, WEBP</small>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-cloud-upload"></i> Criar Produtos
+                            </button>
+                            <a href="{% url 'home' %}" class="btn btn-outline-secondary">Voltar</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <div class="mt-4">
+                <div class="d-flex justify-content-center gap-3">
+                    <a href="{% url 'upload_lote' %}" class="btn btn-outline-primary">Upload Múltiplo</a>
+                    <a href="{% url 'upload_zip' %}" class="btn btn-outline-primary">Upload ZIP</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

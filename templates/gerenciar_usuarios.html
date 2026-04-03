@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-br" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Gerenciar Usuários - Garagem 2.0{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    {% include 'base.html' %}
+    
+    <div class="container mt-4">
+        <h2>Gerenciar Usuários</h2>
+        
+        {% if permitir_cadastrar %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Cadastrar Novo Usuário</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{% url 'cadastrar_usuario' %}">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Usuário</label>
+                            <input type="text" name="username" class="form-control" required>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" name="email" class="form-control" required>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Senha</label>
+                            <input type="password" name="password" class="form-control" required>
+                        </div>
+                        <div class="col-md-2 mb-3">
+                            <label class="form-label">Cargo</label>
+                            <select name="cargo" class="form-select" required>
+                                {% if user.cargo == 'staff' %}
+                                <option value="vendedor_nivel_1">Vendedor Nível 1</option>
+                                <option value="vendedor_nivel_2">Vendedor Nível 2</option>
+                                <option value="cliente_nivel_1">Cliente Nível 1</option>
+                                <option value="cliente_nivel_2" selected>Cliente Nível 2</option>
+                                {% elif user.cargo == 'vendedor_nivel_1' %}
+                                <option value="vendedor_nivel_2">Vendedor Nível 2</option>
+                                <option value="cliente_nivel_1">Cliente Nível 1</option>
+                                <option value="cliente_nivel_2" selected>Cliente Nível 2</option>
+                                {% elif user.cargo == 'vendedor_nivel_2' %}
+                                <option value="cliente_nivel_2" selected>Cliente Nível 2</option>
+                                {% endif %}
+                            </select>
+                        </div>
+                        <div class="col-md-1 mb-3 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary w-100">Cadastrar</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+        
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Usuários Cadastrados</h5>
+            </div>
+            <div class="card-body">
+                {% if usuarios %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Usuário</th>
+                                <th>Email</th>
+                                <th>Cargo</th>
+                                <th>Cadastrado em</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u in usuarios %}
+                            <tr>
+                                <td>{{ u.username }}</td>
+                                <td>{{ u.email|default:"-" }}</td>
+                                <td>
+                                    {% if u.cargo == 'staff' %}
+                                    <span class="badge bg-danger">Staff</span>
+                                    {% elif u.cargo == 'vendedor_nivel_1' %}
+                                    <span class="badge bg-primary">Vendedor Nível 1</span>
+                                    {% elif u.cargo == 'vendedor_nivel_2' %}
+                                    <span class="badge bg-info">Vendedor Nível 2</span>
+                                    {% elif u.cargo == 'cliente_nivel_1' %}
+                                    <span class="badge bg-success">Cliente Nível 1</span>
+                                    {% elif u.cargo == 'cliente_nivel_2' %}
+                                    <span class="badge bg-secondary">Cliente Nível 2</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ u.date_joined|date:"d/m/Y" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">Nenhum usuário encontrado.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    {% if messages %}
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        {% for message in messages %}
+        <div class="toast align-items-center text-white bg-{% if message.tags == 'error' %}danger{% else %}success{% endif %} border-0" role="alert">
+            <div class="d-flex">
+                <div class="toast-body">
+                    {{ message }}
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <script>
+        document.querySelectorAll('.toast').forEach(toast => new bootstrap.Toast(toast).show());
+    </script>
+    {% endif %}
+</body>
+</html>

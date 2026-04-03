@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ produto.nome }} - Garagem 2.0{% endblock %}
+
+{% block extra_css %}
+<style>
+    .main-image {
+        height: 400px;
+        object-fit: cover;
+        border-radius: 8px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'home' %}">Início</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'produtos' %}">Catálogo</a></li>
+            <li class="breadcrumb-item active">{{ produto.nome }}</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            {% if imagem %}
+            <img src="{{ imagem.imagem.url }}" class="main-image w-100" alt="{{ produto.nome }}">
+            {% else %}
+            <div class="bg-light d-flex align-items-center justify-content-center main-image">
+                <i class="bi bi-car-front fs-1 text-muted"></i>
+            </div>
+            {% endif %}
+        </div>
+        
+        <div class="col-md-6">
+            <h1 class="mb-3">{{ produto.nome }}</h1>
+            
+            {% if produto.marca %}
+            <p class="text-muted"><strong>Marca:</strong> {{ produto.marca.nome }}</p>
+            {% endif %}
+            
+            {% if produto.categoria %}
+            <p class="text-muted"><strong>Categoria:</strong> {{ produto.categoria.nome }}</p>
+            {% endif %}
+            
+            {% if produto.ano %}
+            <p class="text-muted"><strong>Ano:</strong> {{ produto.ano }}</p>
+            {% endif %}
+            
+            {% if produto.cor %}
+            <p class="text-muted"><strong>Cor:</strong> {{ produto.cor }}</p>
+            {% endif %}
+            
+            <p class="text-muted"><strong>Escala:</strong> 1:64</p>
+            <p class="text-muted"><strong>Estoque:</strong> {{ produto.quantidade_estoque }} unidades</p>
+            
+            {% if produto.preco %}
+            <h2 class="product-price mb-4">R$ {{ produto.preco|floatformat:2 }}</h2>
+            {% endif %}
+            
+            {% if produto.descricao %}
+            <div class="mb-4">
+                <h5>Descrição</h5>
+                <p>{{ produto.descricao }}</p>
+            </div>
+            {% endif %}
+            
+            <button class="btn btn-primary btn-lg">
+                <i class="bi bi-cart-plus"></i> Adicionar ao Carrinho
+            </button>
+        </div>
+    </div>
+
+    {% if produtos_relacionados %}
+    <div class="mt-5">
+        <h3 class="mb-4">Produtos Relacionados</h3>
+        <div class="row g-4">
+            {% for prod in produtos_relacionados %}
+            <div class="col-sm-6 col-lg-3">
+                <div class="card product-card h-100">
+                    {% if prod.imagem %}
+                    <img src="{{ prod.imagem.imagem.url }}" class="product-image" alt="{{ prod.nome }}">
+                    {% else %}
+                    <div class="product-image bg-light d-flex align-items-center justify-content-center">
+                        <i class="bi bi-car-front fs-1 text-muted"></i>
+                    </div>
+                    {% endif %}
+                    <div class="card-body">
+                        <h5 class="card-title">{{ prod.nome }}</h5>
+                        {% if prod.preco %}
+                        <p class="product-price">R$ {{ prod.preco|floatformat:2 }}</p>
+                        {% endif %}
+                    </div>
+                    <div class="card-footer bg-transparent border-0">
+                        <a href="{% url 'produto_detalhe' prod.id %}" class="btn btn-outline-primary w-100">Ver Detalhes</a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

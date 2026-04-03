@@ -1,0 +1,427 @@
+{% extends 'base.html' %}
+
+{% block title %}Galeria do Estoque - Garagem 2.0{% endblock %}
+
+{% block extra_css %}
+<style>
+    .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 20px;
+    }
+    .gallery-item {
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: transform 0.2s;
+    }
+    .gallery-item:hover {
+        transform: scale(1.02);
+    }
+    .gallery-item img {
+        width: 100%;
+        height: 200px;
+        object-fit: cover;
+    }
+    .gallery-item.selected {
+        box-shadow: 0 0 0 3px #0d6efd;
+    }
+    .select-checkbox {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 10;
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+    }
+    .gallery-info {
+        padding: 10px;
+        background: var(--bs-body-bg);
+        border: 1px solid var(--bs-border-color);
+        border-top: none;
+        border-radius: 0 0 8px 8px;
+    }
+    .user-tag {
+        display: inline-block;
+        padding: 2px 8px;
+        background: var(--bs-primary);
+        color: white;
+        border-radius: 12px;
+        font-size: 0.75rem;
+    }
+    .bulk-actions {
+        display: none;
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--bs-body-bg);
+        padding: 15px 25px;
+        border-radius: 50px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        z-index: 1000;
+    }
+    .bulk-actions.show {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+    .lightbox {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.9);
+        z-index: 9999;
+        justify-content: center;
+        align-items: center;
+    }
+    .lightbox.active {
+        display: flex;
+    }
+    .lightbox img {
+        max-width: 90%;
+        max-height: 90%;
+        border-radius: 8px;
+    }
+    .lightbox-close {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        color: white;
+        font-size: 2rem;
+        cursor: pointer;
+    }
+    .status-badge {
+        padding: 3px 10px;
+        border-radius: 12px;
+        font-size: 0.7rem;
+        font-weight: 600;
+    }
+    .status-disponivel { background: #28a745; color: white; }
+    .status-reservada { background: #ffc107; color: #000; }
+    .status-reservado { background: #ffc107; color: #000; }
+    .status-vendido { background: #6c757d; color: white; }
+    .gallery-actions {
+        display: flex;
+        gap: 4px;
+        margin-top: 8px;
+    }
+    .gallery-actions .btn {
+        font-size: 0.7rem;
+        padding: 3px 8px;
+        border-radius: 4px;
+    }
+    .gallery-actions .btn-reservar {
+        background: #6c757d;
+        border-color: #6c757d;
+        color: white;
+    }
+    .gallery-actions .btn-reservar:hover {
+        background: #5a6268;
+        border-color: #5a6268;
+        color: white;
+    }
+    .gallery-actions .btn-liberar {
+        background: #6c757d;
+        border-color: #6c757d;
+        color: white;
+    }
+    .gallery-actions .btn-liberar:hover {
+        background: #5a6268;
+        border-color: #5a6268;
+        color: white;
+    }
+    .gallery-actions .btn-editar {
+        background: #17a2b8;
+        border-color: #17a2b8;
+        color: white;
+    }
+    .gallery-actions .btn-editar:hover {
+        background: #138496;
+        border-color: #138496;
+        color: white;
+    }
+    .gallery-actions .btn-excluir {
+        background: #dc3545;
+        border-color: #dc3545;
+        color: white;
+    }
+    .gallery-actions .btn-excluir:hover {
+        background: #c82333;
+        border-color: #c82333;
+        color: white;
+    }
+    .album-info {
+        font-size: 0.75rem;
+        color: #6c757d;
+        margin-top: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if user.is_authenticated and user.cargo != 'cliente_nivel_2' %}
+<form method="post" action="{% url 'excluir_lote' %}" id="form-excluir-lote">
+{% csrf_token %}
+{% endif %}
+<div class="container py-5">
+    <h1 class="mb-4">{{ total_estoque }} Miniaturas em Estoque</h1>
+    
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="input-group">
+                <input type="text" name="q" class="form-control" placeholder="Buscar por produto..." value="{{ request.GET.q|default:'' }}">
+                <button class="btn btn-primary" type="submit">Buscar</button>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <form method="get">
+                <select name="usuario" class="form-select" onchange="this.form.submit()">
+                    <option value="">Todos os usuários</option>
+                    {% for usuario in usuarios %}
+                    <option value="{{ usuario.id }}" {% if request.GET.usuario == usuario.id|stringformat:'s' %}selected{% endif %}>
+                        {{ usuario.username }}
+                    </option>
+                    {% endfor %}
+                </select>
+                {% if request.GET.q %}
+                <input type="hidden" name="q" value="{{ request.GET.q }}">
+                {% endif %}
+            </form>
+        </div>
+        <div class="col-md-2">
+            <a href="{% url 'galeria_estoque' %}" class="btn btn-outline-secondary w-100">Limpar</a>
+        </div>
+    </div>
+
+    <div class="gallery-grid">
+        {% for img in imagens %}
+        <div class="gallery-item" id="item-{{ img.produto.id }}">
+            {% if user.is_authenticated and user.cargo != 'cliente_nivel_2' %}
+            <input type="checkbox" name="produtos_selecionados" value="{{ img.produto.id }}" class="select-checkbox" onchange="toggleSelection('{{ img.produto.id }}')">
+            {% endif %}
+            <img src="{{ img.imagem.url }}" alt="{{ img.produto.nome }}" onclick="openLightbox('{{ img.imagem.url }}', '{{ img.produto.nome|escapejs }}', '{{ img.usuario.username|default:'Anónimo'|escapejs }}')">
+            <div class="gallery-info">
+                <h6 class="mb-1">{{ img.produto.nome }}</h6>
+                <span class="user-tag">
+                    <i class="bi bi-person"></i> {{ img.usuario.username|default:"Anónimo" }}
+                </span>
+                <span class="status-badge status-{{ img.produto.status }}">{{ img.produto.get_status_display }}</span>
+                {% if img.produto.nome_reserva %}
+                <div class="album-info"><i class="bi bi-person"></i> {{ img.produto.nome_reserva }}</div>
+                {% endif %}
+                {% if img.produto.nome_album %}
+                <div class="album-info"><i class="bi bi-collection"></i> {{ img.produto.nome_album|date:"d/m/Y" }}</div>
+                {% endif %}
+                {% if img.produto.preco %}
+                <div class="album-info">R$ {{ img.produto.preco|floatformat:2 }}</div>
+                {% endif %}
+                {% if user.is_authenticated and user.cargo != 'cliente_nivel_2' %}
+                {% if user.cargo == 'staff' or user.cargo == 'vendedor_nivel_1' or user == img.usuario %}
+                <div class="gallery-actions">
+                    <form method="post" action="{% url 'reservar_produto' img.produto.id %}">
+                        {% csrf_token %}
+                        {% if img.produto.status == 'disponivel' %}
+                <button type="button" class="btn btn-sm btn-reservar" data-bs-toggle="modal" data-bs-target="#reservarModal{{ img.produto.id }}">Reservar</button>
+                {% elif img.produto.status == 'reservada' and img.produto.reservado_por == user %}
+                <button type="submit" class="btn btn-sm btn-liberar">Liberar</button>
+                {% endif %}
+                    </form>
+                    <button type="button" class="btn btn-sm btn-editar" data-bs-toggle="modal" data-bs-target="#editarNomeModal{{ img.produto.id }}">Editar</button>
+                    <form method="post" action="{% url 'excluir_produto' img.produto.id %}" onsubmit="return confirm('Tem certeza que deseja excluir este produto?')">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-excluir">Excluir</button>
+                    </form>
+                </div>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center py-5">
+            <i class="bi bi-images fs-1 text-muted"></i>
+            <p class="mt-3 text-muted">Nenhuma imagem no estoque.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if imagens.has_other_pages %}
+    <nav class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if imagens.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ imagens.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.usuario %}&usuario={{ request.GET.usuario }}{% endif %}">Anterior</a></li>
+            {% endif %}
+            {% for num in imagens.paginator.page_range %}
+            <li class="page-item {% if imagens.number == num %}active{% endif %}">
+                <a class="page-link" href="?page={{ num }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.usuario %}&usuario={{ request.GET.usuario }}{% endif %}">{{ num }}</a>
+            </li>
+            {% endfor %}
+            {% if imagens.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ imagens.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.usuario %}&usuario={{ request.GET.usuario }}{% endif %}">Próximo</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+{% if user.is_authenticated and user.cargo != 'cliente_nivel_2' %}
+<div class="bulk-actions" id="bulk-actions">
+    <span id="selected-count">0 selecionados</span>
+    <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('form-excluir-lote').submit()">Excluir Selecionados</button>
+</div>
+{% endif %}
+
+{% if user.is_authenticated and user.cargo != 'cliente_nivel_2' %}
+{% for img in imagens %}
+<div class="modal fade" id="reservarModal{{ img.produto.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Reservar: {{ img.produto.nome }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'reservar_produto' img.produto.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    {% if user.cargo == 'staff' or user.cargo == 'vendedor_nivel_1' or user.cargo == 'vendedor_nivel_2' %}
+                    <div class="mb-3">
+                        <label class="form-label">Cliente</label>
+                        <select name="cliente_id" class="form-select" required>
+                            <option value="">Selecione o cliente</option>
+                            {% for cliente in usuarios %}
+                            <option value="{{ cliente.id }}">{{ cliente.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% else %}
+                    <div class="mb-3">
+                        <label class="form-label">Nome do Cliente</label>
+                        <input type="text" name="nome" class="form-control" list="usuariosList{{ img.produto.id }}" placeholder="Digite ou selecione seu nome" value="{% if img.produto.nome_reserva %}{{ img.produto.nome_reserva }}{% else %}{{ ultimo_nome_cliente }}{% endif %}" required>
+                        <datalist id="usuariosList{{ img.produto.id }}">
+                            <option value="{{ user.username }}">
+                            {% for u in usuarios %}
+                            <option value="{{ u.username }}">
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    {% endif %}
+                    <div class="mb-3">
+                        <label class="form-label">Nome da Miniatura</label>
+                        <input type="text" name="nome_miniatura" class="form-control" value="{{ img.produto.nome }}" placeholder="Nome da miniatura" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Valor da Venda</label>
+                        <input type="number" name="valor_venda" class="form-control" step="0.01" min="0" placeholder="Valor que foi vendido" value="{{ img.produto.preco|default:'' }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Data do Álbum</label>
+                        <input type="date" name="nome_album" class="form-control" value="{% if img.produto.nome_album %}{{ img.produto.nome_album|date:'Y-m-d' }}{% else %}{{ ultima_data_album|date:'Y-m-d' }}{% endif %}" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Confirmar Reserva</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+
+{% if user.is_authenticated and user.cargo != 'cliente_nivel_2' %}
+{% for img in imagens %}
+<div class="modal fade" id="editarNomeModal{{ img.produto.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Editar: {{ img.produto.nome }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'editar_nome_produto' img.produto.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Nome da Miniatura</label>
+                        <input type="text" name="nome" class="form-control" value="{{ img.produto.nome }}" placeholder="Novo nome da miniatura" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Valor da Miniatura</label>
+                        <input type="number" name="preco" class="form-control" step="0.01" min="0" value="{{ img.produto.preco|default:'' }}" placeholder="Valor da miniatura">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <span class="lightbox-close">&times;</span>
+    <img id="lightbox-img" src="" alt="">
+    <div style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: white; text-align: center;">
+        <h5 id="lightbox-title"></h5>
+        <span class="user-tag" id="lightbox-user"></span>
+    </div>
+</div>
+
+<script>
+    function openLightbox(imgUrl, produtoNome, usuarioNome) {
+        document.getElementById('lightbox-img').src = imgUrl;
+        document.getElementById('lightbox-title').textContent = produtoNome;
+        document.getElementById('lightbox-user').textContent = usuarioNome;
+        document.getElementById('lightbox').classList.add('active');
+    }
+
+    function closeLightbox() {
+        document.getElementById('lightbox').classList.remove('active');
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeLightbox();
+        }
+    });
+</script>
+<script>
+    function toggleSelection(id) {
+        const item = document.getElementById('item-' + id);
+        const checkbox = item.querySelector('input[type="checkbox"]');
+        
+        if (checkbox.checked) {
+            item.classList.add('selected');
+        } else {
+            item.classList.remove('selected');
+        }
+        
+        updateBulkActions();
+    }
+    
+    function updateBulkActions() {
+        const checkboxes = document.querySelectorAll('input[name="produtos_selecionados"]:checked');
+        const bulkActions = document.getElementById('bulk-actions');
+        const countSpan = document.getElementById('selected-count');
+        
+        countSpan.textContent = checkboxes.length + ' selecionado(s)';
+        
+        if (checkboxes.length >= 1) {
+            bulkActions.classList.add('show');
+        } else {
+            bulkActions.classList.remove('show');
+        }
+    }
+</script>
+{% if user.is_authenticated and user.cargo != 'cliente_nivel_2' %}
+</form>
+{% endif %}
+{% endblock %}
